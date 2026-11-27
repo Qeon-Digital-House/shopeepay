@@ -169,13 +169,15 @@ final class AccountLinkingService
 
     public function inquiry(InquiryRequest $request): InquiryResponse
     {
-        // Sandbox-verified shape (svc 08, 2026-07-09): path has NO /inquiry-status
-        // suffix, top-level merchantId is mandatory, and the binding is identified by
-        // additionalInfo.accountToken (partnerReferenceNo alone -> 4040811). Mirrors unbind.
+        // Sandbox-verified shape (svc 08): path has NO /inquiry-status suffix, and the
+        // binding is identified by additionalInfo.accountToken (partnerReferenceNo alone
+        // -> 4040811). No top-level merchantId: it is not a request field of svc 08 in
+        // ShopeePay's docs, the Partner Hub validator rejects it, and the sandbox answers
+        // 2000800 with or without it (2026-11-27). Unlike bind/unbind, which require it.
         $payload = $this->transport->send(
             method: 'POST',
             path:   self::PATH_INQUIRY,
-            body:   array_merge(['merchantId' => $this->config->merchantId], $request->toArray()),
+            body:   $request->toArray(),
         );
         return InquiryResponse::fromArray($payload);
     }

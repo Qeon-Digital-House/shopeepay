@@ -242,7 +242,7 @@ if ($wantStep('debitStatus')) {
 if ($wantStep('inquiry')) {
     $accountToken = ($flow['bind']['accountToken'] ?? '')
         ?: ((string) (getenv('SHOPEEPAY_ACCOUNT_TOKEN') ?: ''));
-    $flow['inquiry'] = probeInquiry($transport, $config->merchantId, $accountToken);
+    $flow['inquiry'] = probeInquiry($transport, $accountToken);
 }
 
 // 6. registration-account-unbinding — revoke the accountToken (cleanup).
@@ -580,17 +580,16 @@ function probeUnbind(Transport $transport, string $merchantId, string $accountTo
     return $r;
 }
 
-function probeInquiry(Transport $transport, string $merchantId, string $accountToken): array
+function probeInquiry(Transport $transport, string $accountToken): array
 {
-    // /v1.0/registration-account-inquiry (NO /inquiry-status suffix). merchantId
-    // is top-level mandatory; the binding is identified by additionalInfo.accountToken
-    // ALONE (partnerReferenceNo alone -> 4040811; both together -> 4000802). A success
-    // (2000800) carries additionalInfo.bindingStatus (1 = active). When no accountToken
-    // is available we still send the shape so the endpoint/path is exercised.
-    $body = ['merchantId' => $merchantId];
-    if ($accountToken !== '') {
-        $body['additionalInfo'] = ['accountToken' => $accountToken];
-    }
+    // /v1.0/registration-account-inquiry (NO /inquiry-status suffix). No top-level
+    // merchantId (not a svc 08 request field; the sandbox answers 2000800 without it).
+    // The binding is identified by additionalInfo.accountToken ALONE (partnerReferenceNo
+    // alone -> 4040811; both together -> 4000802). A success (2000800) carries
+    // additionalInfo.bindingStatus (1 = active). When no accountToken is available we
+    // still send the shape (empty token) so the endpoint/path is exercised: the gateway
+    // answers an application error, not a router 404.
+    $body = ['additionalInfo' => ['accountToken' => $accountToken]];
     $r = probeRequest($transport, '/v1.0/registration-account-inquiry', $body);
     $r['accountTokenProvided'] = $accountToken !== '';
     return $r;

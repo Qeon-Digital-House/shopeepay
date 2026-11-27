@@ -258,11 +258,12 @@ final class AccountLinkingServiceTest extends TestCase
             '/v1.0/registration-account-inquiry',
             $http->getRequests()[1]->getUri()->getPath(),
         );
-        # Body identifies the binding by additionalInfo.accountToken + top-level merchantId.
-        $body = json_decode((string) $http->getRequests()[1]->getBody(), true);
-        self::assertSame('tok_live_abc', $body['additionalInfo']['accountToken']);
-        self::assertArrayHasKey('merchantId', $body);
-        self::assertArrayNotHasKey('partnerReferenceNo', $body);
+        # Body identifies the binding by additionalInfo.accountToken ALONE: no top-level
+        # merchantId (not a svc 08 request field; Partner Hub rejects it) and no partnerReferenceNo.
+        self::assertJsonStringEqualsJsonString(
+            '{"additionalInfo":{"accountToken":"tok_live_abc"}}',
+            (string) $http->getRequests()[1]->getBody(),
+        );
     }
 
     public function testInquiryIsActiveIsCaseInsensitiveAndStrict(): void

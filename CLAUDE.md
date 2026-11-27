@@ -68,7 +68,10 @@ when fixing the SDK, port these shapes and update the unit tests.
   e.g. `54`), and an **`amount`** object (`value`/`currency`). Missing
   `amount.value` → `4005502 Invalid mandatory field {value}`.
 - **`POST /v1.0/registration-account-inquiry`** (svc 08): **no `/inquiry-status`
-  suffix** (live-verified 2026-07-09). Top-level `merchantId` mandatory; identify the
+  suffix** (live-verified 2026-07-09). **No top-level `merchantId`**: it is not a svc 08
+  request field in ShopeePay's docs, the Partner Hub (Track B) validator rejects it, and
+  the sandbox answers `2000800` with or without it (2026-11-27); bind and unbind DO
+  require it. Identify the
   binding by **`additionalInfo.accountToken` only** — `partnerReferenceNo` alone →
   `4040811 Account Information Invalid`; both together → `4000802 Invalid Mandatory
   Field {accountToken or partnerReferenceNo}`. Success is `2000800` with the binding

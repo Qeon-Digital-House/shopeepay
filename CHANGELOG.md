@@ -43,3 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   svc 08 `additionalInfo`: `walletBalance` (decimal IDR string) and
   `spaylaterAvailableBalance` (SPayLater `availableBalance`). Sandbox-verified
   2026-07-15; both are null when the gateway omits them.
+
+### Changed
+- `AccountLinkingService::inquiry()` (svc 08) no longer sends a top-level
+  `merchantId`. It is not a request field of svc 08 in ShopeePay's docs, the
+  Partner Hub (Track B) validator rejects it, and the sandbox answers `2000800`
+  with or without it (2026-11-27). Bind (svc 07) and unbind (svc 09) still send it.
