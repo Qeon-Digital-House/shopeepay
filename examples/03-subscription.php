@@ -6,13 +6,10 @@ declare(strict_types=1);
  * Example 03 — Subscription / recurring debit (svc 54 / 55 / 58, notify 52).
  *
  * Subscription charges share the create endpoint path with Link & Pay
- * (`/v1.1/debit/payment-host-to-host`). The gateway disambiguates them
- * by the presence of `subscriptionId` in the body.
- *
- * The `subscriptionId` itself is provisioned by an out-of-band
- * subscription-setup step (not covered by v1) — typically your billing
- * system stores it alongside the accountToken at signup time. For this
- * example, set SHOPEEPAY_SUBSCRIPTION_ID to a known value from sandbox.
+ * (`/v1.1/debit/payment-host-to-host`). There is no `subscriptionId` in the
+ * request; a merchant-initiated recurring debit is marked in
+ * `additionalInfo.metadata` (`paymentInitiation: "SUBSCRIPTION"` plus
+ * `billingDetail`), which this example passes through `additionalInfo`.
  *
  * Notify channel — completion of a subscription charge arrives on svc 52
  * (NOT svc 56). See example 05 for the receiver.
@@ -26,13 +23,12 @@ use ShopeePay\Dto\Subscription\CreatePaymentRequest;
 use ShopeePay\Dto\Subscription\RefundRequest;
 use ShopeePay\Exception\ApiException;
 
-$svc            = shopeepay_example_bootstrap();
-$subscription   = $svc['subscription'];
-$accountToken   = (string) (getenv('SHOPEEPAY_ACCOUNT_TOKEN') ?: '');
-$subscriptionId = (string) (getenv('SHOPEEPAY_SUBSCRIPTION_ID') ?: '');
+$svc          = shopeepay_example_bootstrap();
+$subscription = $svc['subscription'];
+$accountToken = (string) (getenv('SHOPEEPAY_ACCOUNT_TOKEN') ?: '');
 
-if ($accountToken === '' || $subscriptionId === '') {
-    fwrite(STDERR, "Set SHOPEEPAY_ACCOUNT_TOKEN and SHOPEEPAY_SUBSCRIPTION_ID before running.\n");
+if ($accountToken === '') {
+    fwrite(STDERR, "Set SHOPEEPAY_ACCOUNT_TOKEN before running.\n");
     exit(0);
 }
 
@@ -44,7 +40,18 @@ try {
         partnerReferenceNo: $chargeRef,
         amount:             new Money('99000.00'),    // 99,000 IDR monthly
         accountToken:       $accountToken,
-        subscriptionId:     $subscriptionId,
+        additionalInfo:     [
+            // Marks a merchant-initiated recurring debit (JSON string, per ShopeePay's example).
+            'metadata' => json_encode([
+                'paymentInitiation' => 'SUBSCRIPTION',
+                'billingDetail'     => [
+                    'billingID'        => $chargeRef,
+                    'billingFrequency' => 'monthly',
+                    'isRecurring'      => true,
+                    'isRetry'          => false,
+                ],
+            ], JSON_THROW_ON_ERROR),
+        ],
     ));
 } catch (ApiException $e) {
     // Common failure: 4025400 = insufficient funds. Your dunning logic
@@ -86,7 +93,6 @@ $refund = $subscription->refund(new RefundRequest(
     refundAmount:        new Money('99000.00'),
     partnerRefundNo:     'EX03-REFUND-' . bin2hex(random_bytes(4)),
     originalReferenceNo: $charge->referenceNo,
-    subscriptionId:      $subscriptionId,
     reason:              'plan downgrade — prorated refund',
 ));
 

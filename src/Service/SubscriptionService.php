@@ -19,9 +19,9 @@ use ShopeePay\Http\Transport;
  * see `Webhook\EventFactory` for the dispatch.
  *
  * The create endpoint shares its path with `LinkAndPayService::create`
- * per the approved design (service-code map, line 120). Disambiguation
- * happens via the `subscriptionId` field which is required on
- * `CreatePaymentRequest` and absent from the Link & Pay equivalent.
+ * per the approved design (service-code map, line 120). `CreatePaymentRequest`
+ * carries no `subscriptionId` (not a field of this request in ShopeePay's
+ * docs); a recurring debit is marked in `additionalInfo.metadata`.
  *
  * Endpoint paths follow the design doc + SNAP BI convention. Sandbox
  * probing (build-order step 11) confirms before v0.1.0 ships.

@@ -202,9 +202,10 @@ Full walkthrough: [`examples/02-link-and-pay.php`](examples/02-link-and-pay.php)
 
 ### Subscription
 
-Recurring debit. Shares the create endpoint path with Link & Pay; the
-gateway disambiguates via the required `subscriptionId` field (which your
-billing system stores at signup-time, an out-of-band step v1 doesn't cover).
+Recurring debit. Shares the create endpoint path with Link & Pay. There is
+no `subscriptionId` in the request (it is not a field of this request in
+ShopeePay's docs, and Partner Hub rejects it); a merchant-initiated recurring
+debit is marked in `additionalInfo.metadata`, passed through as given.
 
 ```php
 use ShopeePay\Dto\Subscription\{CheckStatusRequest, CreatePaymentRequest, RefundRequest};
@@ -213,7 +214,17 @@ $charge = $subscription->create(new CreatePaymentRequest(
     partnerReferenceNo: 'CHARGE-' . bin2hex(random_bytes(4)),
     amount:             new Money('99000.00'),
     accountToken:       $bound->accountToken,
-    subscriptionId:     'SUB-2026-7',   // your billing system's id for this binding
+    additionalInfo:     [
+        'metadata' => json_encode([
+            'paymentInitiation' => 'SUBSCRIPTION',
+            'billingDetail'     => [
+                'billingID'        => 'SUB-2026-7',   // your billing system's id
+                'billingFrequency' => 'monthly',
+                'isRecurring'      => true,
+                'isRetry'          => false,
+            ],
+        ], JSON_THROW_ON_ERROR),
+    ],
 ));
 ```
 
@@ -366,7 +377,7 @@ Five runnable scripts plus a shared bootstrap:
 | [`examples/_bootstrap.php`](examples/_bootstrap.php)                   | Wiring the SDK from env vars                                 |
 | [`examples/01-account-linking.php`](examples/01-account-linking.php)   | Consent URL → bind → inquiry → unbind                        |
 | [`examples/02-link-and-pay.php`](examples/02-link-and-pay.php)         | Create → poll (5s×20 then 5m×6) → refund                     |
-| [`examples/03-subscription.php`](examples/03-subscription.php)         | Recurring charge + subscriptionId disambiguation             |
+| [`examples/03-subscription.php`](examples/03-subscription.php)         | Recurring charge (metadata marks it recurring) → poll → refund |
 | [`examples/04-auth-capture.php`](examples/04-auth-capture.php)         | Authorize → query → capture → refund (and the void branch)   |
 | [`examples/05-webhook-handler.php`](examples/05-webhook-handler.php)   | Raw-body buffering, signature errors, `UnknownEvent` arm     |
 
