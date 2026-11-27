@@ -11,7 +11,8 @@ use InvalidArgumentException;
  *
  * Sandbox-verified (2026-07-09): the binding is identified by
  * additionalInfo.accountToken; partnerReferenceNo alone yields 4040811. The
- * top-level merchantId is added by AccountLinkingService::inquiry().
+ * body is sent as-is: no top-level merchantId (not in ShopeePay's svc 08 spec;
+ * Partner Hub rejects unknown fields).
  */
 final class InquiryRequest
 {

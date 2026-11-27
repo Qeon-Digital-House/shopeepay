@@ -108,7 +108,7 @@ function shopeepay_example_bootstrap(): array
         'config'         => $config,
         'accountLinking' => new AccountLinkingService($config, $transport),
         'linkAndPay'     => new LinkAndPayService($transport),
-        'subscription'   => new SubscriptionService($transport),
+        'subscription'   => new SubscriptionService($config, $transport),
         'authCapture'    => new AuthCaptureService($transport),
         'webhooks'       => new Verifier($config, $signer, new EventFactory()),
     ];

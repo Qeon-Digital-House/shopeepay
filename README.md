@@ -77,7 +77,7 @@ $transport     = new Transport($config, $headerBuilder, $atm);
 
 $accountLinking = new AccountLinkingService($config, $transport);
 $linkAndPay     = new LinkAndPayService($transport);
-$subscription   = new SubscriptionService($transport);
+$subscription   = new SubscriptionService($config, $transport);
 $authCapture    = new AuthCaptureService($transport);
 $webhooks       = new Verifier($config, $signer, new EventFactory());
 ```
