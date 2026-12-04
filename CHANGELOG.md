@@ -24,9 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `LinkAndPayService` + 6 DTOs — create / checkStatus / refund
   (svc 54/55/58). `CheckStatusResponse::isSuccess()` and `isTerminal()`
   expose the SNAP BI status taxonomy.
-- `SubscriptionService` + 6 DTOs — same shape as Link & Pay; gateway
-  disambiguates on a required `subscriptionId` field. Notify completion
-  lands on svc 52.
+- `SubscriptionService` + 6 DTOs — same shape as Link & Pay (originally with a
+  required `subscriptionId` field; removed, see "Changed" below). Notify
+  completion lands on svc 52.
 - `AuthCaptureService` + 14 DTOs — authorize / capture / void / refund
   plus queryAuth / queryCapture / queryVoid (svc 63/65/67/69 + 64/66/68).
   State-machine constraints (one partial capture per auth, void before
@@ -39,3 +39,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   records the gateway's `expiresIn` and classifies each AuthCapture path
   as valid / may-be-wrong / indeterminate. Used to lock the 6 SNAP-BI
   guesses ahead of v0.1.0 release.
+- `InquiryResponse` now exposes the linked account's balance from the
+  svc 08 `additionalInfo`: `walletBalance` (decimal IDR string) and
+  `spaylaterAvailableBalance` (SPayLater `availableBalance`). Sandbox-verified
+  2026-07-15; both are null when the gateway omits them.
+
+### Changed
+- `AccountLinkingService::inquiry()` (svc 08) no longer sends a top-level
+  `merchantId`. It is not a request field of svc 08 in ShopeePay's docs, the
+  Partner Hub (Track B) validator rejects it, and the sandbox answers `2000800`
+  with or without it (2026-11-27). Bind (svc 07) and unbind (svc 09) still send it.
+- **Breaking:** `Subscription\CreatePaymentRequest` (svc 54) no longer has a
+  `subscriptionId` constructor parameter and no longer sends it. It is not in
+  ShopeePay's field list for Subscription Create Payment Order, the Partner Hub
+  (Track B) validator rejects it, and the sandbox treats the debit identically
+  with or without it (2026-11-27). Mark a recurring debit through
+  `additionalInfo.metadata` instead (`paymentInitiation: "SUBSCRIPTION"` +
+  `billingDetail`), which is forwarded as given. `RefundRequest` is unchanged.

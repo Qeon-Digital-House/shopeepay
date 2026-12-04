@@ -29,7 +29,7 @@ final class SubscriptionServiceTest extends TestCase
 {
     private const FIXTURES = __DIR__ . '/../../fixtures';
 
-    public function testCreateSendsSubscriptionIdAndSharesLinkAndPayPath(): void
+    public function testCreateSharesLinkAndPayPathAndSendsNoSubscriptionId(): void
     {
         [$service, $http] = $this->build();
         $http->addResponse($this->tokenResponse('tk-1'));
@@ -44,7 +44,6 @@ final class SubscriptionServiceTest extends TestCase
             partnerReferenceNo: 'SUB-CHARGE-001',
             amount:             new Money('99000.00'),
             accountToken:       'tok_live_abc',
-            subscriptionId:     'SUB-2026-7',
         ));
 
         self::assertSame('SP-SUB-001', $resp->referenceNo);
@@ -53,12 +52,18 @@ final class SubscriptionServiceTest extends TestCase
         self::assertSame('', $resp->webRedirectUrl);
 
         $req = $http->getRequests()[1];
-        // Path is shared with LinkAndPay per design doc — disambiguation
-        // happens via the subscriptionId field in the body.
+        // Path is shared with LinkAndPay per design doc.
         self::assertSame('/v1.1/debit/payment-host-to-host', $req->getUri()->getPath());
         $body = (array) json_decode((string) $req->getBody(), true);
-        self::assertSame('SUB-2026-7',  $body['subscriptionId']);
-        self::assertSame('tok_live_abc', $body['accountToken']);
+        // No subscriptionId: not a field of this request in ShopeePay's docs, and
+        // the Partner Hub validator rejects it (sandbox treats the debit the same).
+        self::assertArrayNotHasKey('subscriptionId', $body);
+        // Sandbox-verified shape (svc 54): accountToken lives inside additionalInfo,
+        // top-level merchantId is mandatory, and externalStoreId is omitted when
+        // no storeId is configured.
+        self::assertSame('tok_live_abc', $body['additionalInfo']['accountToken']);
+        self::assertSame('M1234', $body['merchantId']);
+        self::assertArrayNotHasKey('externalStoreId', $body);
         self::assertSame(['value' => '99000.00', 'currency' => 'IDR'], $body['amount']);
     }
 
@@ -136,16 +141,51 @@ final class SubscriptionServiceTest extends TestCase
         self::assertArrayNotHasKey('subscriptionId', $body);
     }
 
-    public function testCreateRejectsEmptySubscriptionId(): void
+    public function testCreateForwardsAdditionalInfoMetadataNextToTheAccountToken(): void
+    {
+        // A recurring debit is marked in additionalInfo.metadata (JSON string), passed
+        // through as given; accountToken is merged into the same object.
+        [$service, $http] = $this->build();
+        $http->addResponse($this->tokenResponse('tk-1'));
+        $http->addResponse(new Response(200, [], (string) json_encode([
+            'responseCode'       => '2005400',
+            'responseMessage'    => 'Successful',
+            'referenceNo'        => 'SP-SUB-002',
+            'partnerReferenceNo' => 'SUB-CHARGE-002',
+        ])));
+
+        $metadata = json_encode([
+            'paymentInitiation' => 'SUBSCRIPTION',
+            'billingDetail'     => [
+                'billingID'        => 'SUB-2026-7',
+                'billingFrequency' => 'monthly',
+                'isRecurring'      => true,
+                'isRetry'          => false,
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $service->create(new CreatePaymentRequest(
+            partnerReferenceNo: 'SUB-CHARGE-002',
+            amount:             new Money('99000.00'),
+            accountToken:       'tok_live_abc',
+            additionalInfo:     ['metadata' => $metadata],
+        ));
+
+        $body = (array) json_decode((string) $http->getRequests()[1]->getBody(), true);
+        self::assertSame($metadata, $body['additionalInfo']['metadata']);
+        self::assertSame('tok_live_abc', $body['additionalInfo']['accountToken']);
+        self::assertArrayNotHasKey('subscriptionId', $body);
+    }
+
+    public function testCreateRejectsEmptyAccountToken(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('subscriptionId must not be empty');
+        $this->expectExceptionMessage('accountToken must not be empty');
 
         new CreatePaymentRequest(
             partnerReferenceNo: 'SUB-CHARGE-001',
             amount:             new Money('99000.00'),
-            accountToken:       'tok_live_abc',
-            subscriptionId:     '   ',
+            accountToken:       '   ',
         );
     }
 
@@ -168,7 +208,6 @@ final class SubscriptionServiceTest extends TestCase
             partnerReferenceNo: 'SUB-CHARGE-099',
             amount:             new Money('99000.00'),
             accountToken:       'tok_live_abc',
-            subscriptionId:     'SUB-2026-7',
         ));
     }
 
@@ -199,7 +238,7 @@ final class SubscriptionServiceTest extends TestCase
         $headerBuilder = new HeaderBuilder($config, new Signer());
         $atm           = new AccessTokenManager($config, $headerBuilder);
         $transport     = new Transport($config, $headerBuilder, $atm);
-        $service       = new SubscriptionService($transport);
+        $service       = new SubscriptionService($config, $transport);
 
         return [$service, $http];
     }

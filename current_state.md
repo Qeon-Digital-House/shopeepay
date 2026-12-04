@@ -214,10 +214,12 @@ ref). Run a single step with
    CheckStatusResponse exposes `isSuccess()` + `isTerminal()` so caller polling
    loops don't re-encode the SNAP BI status taxonomy. RefundResponse hydrates
    refundAmount as a Money (null on malformed gateway value, never throws).
-7. ✅ **SubscriptionService** — same paths as LinkAndPay; gateway disambiguates
-   on a required `subscriptionId` field. Notify lands on svc 52 (handled by
-   existing `Webhook\EventFactory` dispatch). DTOs kept split from LinkAndPay
-   per locked decision #4 — the refund DTO already diverges (subscriptionId).
+7. ✅ **SubscriptionService** — same paths as LinkAndPay. `CreatePaymentRequest`
+   has NO `subscriptionId` (removed 2026-11-27: not in ShopeePay's field list,
+   rejected by Partner Hub; a recurring debit is marked in `additionalInfo.metadata`).
+   Notify lands on svc 52 (handled by existing `Webhook\EventFactory` dispatch).
+   DTOs kept split from LinkAndPay per locked decision #4 — the refund DTO still
+   carries an optional `subscriptionId`.
 8. ✅ **AuthCaptureService** + 14 DTOs — authorize/capture/void/refund +
    queryAuth/queryCapture/queryVoid (svc 63/65/67/69 + 64/66/68). Paths
    under `/v1.0/auth/*`; only `/v1.0/auth/refund` is pinned by the design
